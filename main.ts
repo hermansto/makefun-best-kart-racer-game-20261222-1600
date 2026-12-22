@@ -153,6 +153,22 @@ function main(): void {
   const written = readFileSync(join(out, 'dossier.json'));
   if (written.byteLength !== dossier.byteLength) fail('dossier.json changed after write');
 
+  // Validation guard: a second buildDossier over the copied tree must produce
+  // the exact same bytes the first one wrote, or the whole hand-in is refused.
+  const rebuilt = buildDossier(out, DOSSIER_CAPS);
+  if (rebuilt.byteLength !== written.byteLength || sha256(rebuilt) !== sha256(written)) {
+    fail('dossier.json differs from a fresh buildDossier over the output tree');
+  }
+
+  // Validation guard: game/ names must stay unique even when lowercased, so a
+  // case-insensitive grader filesystem cannot merge two source files.
+  const lowered = new Set<string>();
+  for (const rel of game.files) {
+    const key = rel.toLowerCase();
+    if (lowered.has(key)) fail(`game/ has a case-insensitive name clash: ${rel}`);
+    lowered.add(key);
+  }
+
   console.log(
     `glowline: game ${game.files.length} files / ${game.entries} entries / ${game.bytes} bytes; ` +
       `shots ${shots.length}; dossier ${dossier.byteLength} bytes sha256 ${sha256(dossier)}`,
